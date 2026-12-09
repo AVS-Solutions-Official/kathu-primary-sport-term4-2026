@@ -782,7 +782,8 @@ h3{font-size:22px}
 <div class="lb" id="lb" role="dialog" aria-label="Foto / Photo"><div><img id="lbimg" alt=""><p id="lbcap"></p></div></div>
 
 <script>
-{
+(()=>{
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const tennis=[
  ['o/11 Dogters','U/11 girls',['Hazel Woolls','Kayla Bester','Anouk Massyn','Emke Peens','Lisa Schutte','Emma Visser']],
  ['o/11 Seuns','U/11 boys',['Benjamin Louw','Cruz Bohlmann','NJ de Villiers','Ronald Barnard','Adre Erasmus','Daniel Saaiman']],
@@ -794,30 +795,203 @@ const tennis=[
  ['o/15 Seuns','U/15 boys',['Jeandre Reyneke','EJ Mulke','Stiaan Bergh']]
 ];
 const esc=t=>t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const tg=document.getElementById('tgrid');
-if(tg)tg.innerHTML=tennis.map(g=>'<div class="tg"><h3>'+g[0]+'<span>'+g[1]+'</span></h3><ol>'+g[2].map(n=>'<li>'+esc(n)+'</li>').join('')+'</ol></div>').join('');
-const v=document.getElementById('viewer');
-const pages=[...v.querySelectorAll('.page')];
-pages.forEach((p,i)=>{const f=p.querySelector('.folio');if(f)f.textContent=i+1;});
-const toc=document.getElementById('toc');
-toc.innerHTML=pages.map((p,i)=>p.dataset.sec?{i,t:p.dataset.sec.split(' / '),g:p.dataset.sport||''}:null).filter(Boolean)
- .map(s=>(s.g?'<li class="grp">'+s.g+'</li>':'')+'<li><button data-go="'+s.i+'"><i>'+(s.i+1)+'</i><span><b>'+s.t[0]+'</b><span>'+(s.t[1]||'')+'</span></span></button></li>').join('');
-let cur=0,ready=false;
-const go=(i,smooth=true)=>{i=Math.max(0,Math.min(pages.length-1,i));const p=pages[i];v.scrollTo({left:p.offsetLeft-(v.clientWidth-p.clientWidth)/2,behavior:smooth?'smooth':'auto'});};
-toc.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(+b.dataset.go);});
-const where=document.getElementById('where'),prev=document.getElementById('prev'),next=document.getElementById('next');
-const io=new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting&&en.intersectionRatio>.6){cur=pages.indexOf(en.target);where.textContent=(cur+1)+' / '+pages.length;prev.disabled=cur===0;next.disabled=cur===pages.length-1;if(ready)try{history.replaceState(null,'','#'+en.target.id);}catch(_){}}});},{root:v,threshold:[.6]});
-pages.forEach(p=>io.observe(p));
+const tg=$('#tgrid');
+if(tg&&!tg.children.length)tg.innerHTML=tennis.map(g=>'<div class="tg"><h3>'+g[0]+'<span>'+g[1]+'</span></h3><ol>'+g[2].map(n=>'<li>'+esc(n)+'</li>').join('')+'</ol></div>').join('');
+const v=$('#viewer'),toc=$('#toc'),where=$('#where'),prev=$('#prev'),next=$('#next');
+let pages=[],cur=0,ready=false,io=null;
+const update=()=>{cur=Math.max(0,Math.min(pages.length-1,cur));where.textContent=(cur+1)+' / '+pages.length;prev.disabled=cur===0;next.disabled=cur===pages.length-1;};
+const build=()=>{
+  pages=$$('.page',v);
+  pages.forEach((p,i)=>{const f=p.querySelector('.folio');if(f)f.textContent=i+1;});
+  if(toc)toc.innerHTML=pages.map((p,i)=>p.dataset.sec?{i,t:p.dataset.sec.split(' / '),g:p.dataset.sport||''}:null).filter(Boolean)
+    .map(s=>(s.g?'<li class="grp">'+esc(s.g)+'</li>':'')+'<li><button data-go="'+s.i+'"><i>'+(s.i+1)+'</i><span><b>'+esc(s.t[0])+'</b><span>'+esc(s.t[1]||'')+'</span></span></button></li>').join('');
+  if(io)io.disconnect();
+  io=new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting&&en.intersectionRatio>.6){cur=pages.indexOf(en.target);update();if(ready&&!document.body.classList.contains('ed'))try{history.replaceState(null,'','#'+en.target.id);}catch(_){}}});},{root:v,threshold:[.6]});
+  pages.forEach(p=>io.observe(p));
+  update();
+};
+const go=(i,smooth=true)=>{i=Math.max(0,Math.min(pages.length-1,i));const p=pages[i];if(p)v.scrollTo({left:p.offsetLeft-(v.clientWidth-p.clientWidth)/2,behavior:smooth?'smooth':'auto'});};
+build();
+v.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b&&e.target.closest('#toc'))go(+b.dataset.go);});
 prev.onclick=()=>go(cur-1);next.onclick=()=>go(cur+1);
 
-const lb=document.getElementById('lb'),lbimg=document.getElementById('lbimg'),lbcap=document.getElementById('lbcap');
-v.addEventListener('click',e=>{const f=e.target.closest('.shot');if(!f)return;const im=f.querySelector('img');lbimg.src=im.src;lbimg.alt=im.alt;lbcap.textContent=f.querySelector('figcaption')?.textContent||'';lb.classList.add('on');});
+const lb=$('#lb'),lbimg=$('#lbimg'),lbcap=$('#lbcap');
+v.addEventListener('click',e=>{if(document.body.classList.contains('ed'))return;const f=e.target.closest('.shot');if(!f)return;const im=f.querySelector('img');if(!im)return;lbimg.src=im.src;lbimg.alt=im.alt;lbcap.textContent=f.querySelector('figcaption')?.textContent||'';lb.classList.add('on');});
 lb.onclick=()=>lb.classList.remove('on');
-addEventListener('keydown',e=>{if(e.key==='Escape'){lb.classList.remove('on');return;}if(lb.classList.contains('on'))return;if(e.key==='ArrowRight'){go(cur+1);e.preventDefault();}if(e.key==='ArrowLeft'){go(cur-1);e.preventDefault();}});
+addEventListener('keydown',e=>{
+  if(e.target.isContentEditable||e.target.closest?.('[data-ed]')||/INPUT|TEXTAREA/.test(e.target.tagName))return;
+  if(e.key==='Escape'){lb.classList.remove('on');return;}
+  if(lb.classList.contains('on'))return;
+  if(e.key==='ArrowRight'){go(cur+1);e.preventDefault();}
+  if(e.key==='ArrowLeft'){go(cur-1);e.preventDefault();}
+});
 const fromHash=()=>{const i=pages.findIndex(p=>p.id===location.hash.slice(1));if(i>=0)go(i,false);};
 addEventListener('hashchange',fromHash);
 requestAnimationFrame(()=>{fromHash();setTimeout(()=>{ready=true;},400);});
-}
+
+/* ---------- Wysigmodus · Edit mode ---------- */
+if(!/[?&](wysig|edit)\b/i.test(location.search)&&location.hash!=='#wysig')return;
+const KEY='kathu-mag-konsep:'+location.pathname;
+const BLOCK='.page > :not(.edpt), .body > *, .band > *, .tres > li, .tr, tbody > tr, .tgrid > .tg, .tg li, .trio > div, .trophy > div, .sps > .sp, .p2 > .shot, .pstrip > .shot, .mm > .shot, .cv-col > figure, ul > li, ol > li';
+let dirty=false,undo=[],hover=null,hideT=0,saveT=0;
+document.body.classList.add('ed');
+
+const st=document.createElement('style');st.dataset.ed='1';
+st.textContent=`
+.edbar{flex:none;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#c8102e;color:#fff;font:600 14px Barlow,system-ui,sans-serif;z-index:20}
+.edbar button{border:0;border-radius:16px;padding:7px 13px;background:#fff;color:#13245c;font:700 13px Barlow,system-ui,sans-serif;cursor:pointer}
+.edbar button.pri{background:#f2c200}
+.edbar button:disabled{opacity:.45;cursor:default}
+.edbar .note{margin-left:auto;font-weight:400;font-size:13px;opacity:.95}
+body.ed .page{outline:2px dashed rgba(200,16,46,.45);outline-offset:-2px}
+body.ed .page:focus,body.ed .page [contenteditable]:focus{outline:2px dashed #c8102e}
+body.ed .shot{cursor:default}
+.edpt{position:sticky;top:6px;z-index:8;height:0;flex:none;align-self:stretch;display:flex;gap:4px;flex-wrap:wrap;align-items:flex-start;justify-content:flex-end;padding:0 6px;margin-top:6px;overflow:visible}
+.edpt button,.edtb button{border:0;border-radius:6px;background:#13245c;color:#fff;font:700 12px/1 Barlow,system-ui,sans-serif;padding:6px 8px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.35);white-space:nowrap}
+.edpt button.x,.edtb button.x{background:#c8102e}
+.edpt button.g,.edtb button.g{background:#f2c200;color:#13245c}
+.edtb{position:fixed;z-index:30;display:flex;gap:3px;flex-wrap:wrap}
+.edtb[hidden]{display:none}
+.edhl{outline:3px solid #f2c200!important;outline-offset:1px}
+.edhelp{position:fixed;inset:0;background:rgba(5,9,25,.72);display:grid;place-items:center;z-index:40}
+.edhelp>div{background:#fff;color:#0f1a3d;max-width:600px;margin:16px;padding:20px 24px;border-radius:8px;font:15px/1.5 Barlow,system-ui,sans-serif;max-height:86vh;overflow:auto}
+.edhelp h3{margin:14px 0 4px;font:800 20px "Barlow Condensed",sans-serif}
+.edhelp button{margin-top:12px;border:0;border-radius:16px;padding:8px 16px;background:#13245c;color:#fff;font:700 14px Barlow,sans-serif;cursor:pointer}
+.edtoast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#13245c;color:#fff;padding:10px 16px;border-radius:8px;font:600 14px Barlow,sans-serif;z-index:50;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+`;
+document.head.append(st);
+
+const bar=document.createElement('div');bar.className='edbar';bar.dataset.ed='1';
+bar.innerHTML='<span>✎ Wysigmodus · Edit mode</span>'+
+ '<button data-a="undo" disabled>↶ Ontdoen · Undo</button>'+
+ '<button data-a="addpage">＋ Bladsy · Page</button>'+
+ '<button data-a="help">? Hulp · Help</button>'+
+ '<button data-a="save" class="pri">⬇ Stoor · Download</button>'+
+ '<button data-a="exit">Klaar · Exit</button>'+
+ '<span class="note" id="ednote">Klik op enige teks om dit te verander · Click any text to change it</span>';
+document.body.prepend(bar);
+const note=$('#ednote'),undoBtn=bar.querySelector('[data-a=undo]');
+
+const tb=document.createElement('div');tb.className='edtb';tb.dataset.ed='1';tb.hidden=true;document.body.append(tb);
+const fileIn=document.createElement('input');fileIn.type='file';fileIn.accept='image/*';fileIn.hidden=true;fileIn.dataset.ed='1';document.body.append(fileIn);
+
+const toast=(t,ms=2600)=>{const d=document.createElement('div');d.className='edtoast';d.dataset.ed='1';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),ms);};
+const mark=()=>{dirty=true;clearTimeout(saveT);saveT=setTimeout(draft,1200);};
+const draft=()=>{try{localStorage.setItem(KEY,JSON.stringify({t:Date.now(),h:v.innerHTML}));note.textContent='Konsep tussentyds gestoor op hierdie rekenaar · Draft kept on this computer';}catch(_){note.textContent='Onthou om af te laai: te groot vir tussentydse stoor · Remember to download: too large to keep as a draft';}};
+const snap=()=>{undo.push(v.innerHTML);if(undo.length>30)undo.shift();undoBtn.disabled=false;};
+
+const setup=()=>{
+  $$('.page',v).forEach(p=>{
+    p.contentEditable='true';p.spellcheck=true;
+    $$('figure,svg,#toc,.cv-col,.edpt',p).forEach(x=>x.contentEditable='false');
+    $$('figcaption',p).forEach(x=>x.contentEditable='true');
+    if(!p.querySelector(':scope > .edpt')){
+      const t=document.createElement('div');t.className='edpt';t.dataset.ed='1';t.contentEditable='false';
+      t.innerHTML='<button data-p="left" title="Skuif bladsy vorentoe · Move page earlier">◀</button><button data-p="right" title="Skuif bladsy agtertoe · Move page later">▶</button>'+
+        '<button data-p="text" title="Voeg teksblok by · Add text block">＋ Teks</button><button data-p="photo" title="Voeg foto by · Add photo">＋ Foto</button>'+
+        '<button data-p="title" class="g" title="Titel op die inhoudsblad · Title on the contents page">Inhoud-titel</button>'+
+        '<button data-p="dup" title="Dupliseer bladsy · Duplicate page">⧉</button><button data-p="del" class="x" title="Verwyder bladsy · Delete page">🗑</button>';
+      p.prepend(t);
+    }
+  });
+};
+setup();
+
+const pick=()=>new Promise(res=>{fileIn.value='';fileIn.onchange=()=>{const f=fileIn.files[0];if(!f)return res(null);
+  const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const m=1600,s=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res({src:c.toDataURL('image/jpeg',.85),w:c.width,h:c.height});};im.onerror=()=>{toast('Kon nie die foto oopmaak nie · Could not open that photo');res(null);};im.src=r.result;};r.readAsDataURL(f);};fileIn.click();});
+
+const tplText=()=>{const d=document.createElement('div');d.className='bi';d.innerHTML='<div><span class="lang">Afrikaans</span><p>Tik die Afrikaanse teks hier.</p></div><div><span class="lang">English</span><p>Type the English text here.</p></div>';return d;};
+const tplPage=()=>{const s=document.createElement('section');s.className='page';s.id='bladsy-'+Date.now().toString(36);s.dataset.t='Nuwe bladsy';s.dataset.sec='Nuwe bladsy / New page';
+  s.innerHTML='<div class="head"><span>Laerskool Kathu Sport · Kwartaal 4 2026</span><b class="folio"></b></div><div class="body"><span class="kick">Sport · Datum</span><h2>Opskrif<small>Heading</small></h2></div>';
+  s.querySelector('.body').append(tplText());return s;};
+
+const placeTb=el=>{
+  if(!el){tb.hidden=true;return;}
+  const isImg=el.matches('.shot,figure')||(el.querySelector&&el.children.length===1&&el.querySelector(':scope > img'));
+  tb.innerHTML='<button data-b="up" title="Skuif op · Move up">▲</button><button data-b="down" title="Skuif af · Move down">▼</button><button data-b="dup" title="Dupliseer (bv. nog \'n ry of speler) · Duplicate (e.g. another row or player)">⧉</button>'+
+    (el.matches('figure,.shot')||el.querySelector?.('img')?'<button data-b="img" class="g" title="Vervang foto · Replace photo">🖼 Vervang</button><button data-b="crU" title="Wys meer van bo · Show more of the top">⇡</button><button data-b="crD" title="Wys meer van onder · Show more of the bottom">⇣</button>':'')+
+    '<button data-b="del" class="x" title="Verwyder · Delete">✕</button>';
+  const r=el.getBoundingClientRect();tb.hidden=false;
+  const w=tb.offsetWidth;tb.style.left=Math.max(4,Math.min(innerWidth-w-4,r.right-w))+'px';tb.style.top=Math.max(48,r.top-30)+'px';
+};
+v.addEventListener('mouseover',e=>{
+  if(e.target.closest('[data-ed]'))return;
+  const el=e.target.closest(BLOCK);if(!el||!v.contains(el)||el.closest('#toc'))return;
+  if(el===hover)return;
+  clearTimeout(hideT);hover?.classList.remove('edhl');hover=el;el.classList.add('edhl');placeTb(el);
+});
+v.addEventListener('mouseleave',()=>{hideT=setTimeout(()=>{hover?.classList.remove('edhl');hover=null;tb.hidden=true;},600);});
+tb.addEventListener('mouseenter',()=>clearTimeout(hideT));
+v.addEventListener('scroll',()=>{if(hover)placeTb(hover);},true);
+
+tb.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-b]');if(!b||!hover)return;const el=hover,a=b.dataset.b;
+  const sib=d=>{let s=d<0?el.previousElementSibling:el.nextElementSibling;while(s&&s.matches('[data-ed]'))s=d<0?s.previousElementSibling:s.nextElementSibling;return s;};
+  if(a==='up'){const s=sib(-1);if(s){snap();s.before(el);}}
+  else if(a==='down'){const s=sib(1);if(s){snap();s.after(el);}}
+  else if(a==='dup'){snap();const c=el.cloneNode(true);c.classList.remove('edhl');el.after(c);}
+  else if(a==='del'){snap();el.remove();hover=null;tb.hidden=true;}
+  else if(a==='img'){const im=el.matches('img')?el:el.querySelector('img');const r=await pick();if(r&&im){snap();im.src=r.src;im.removeAttribute('srcset');const f=im.closest('figure');if(f&&f.style.aspectRatio)f.style.aspectRatio=r.w+'/'+r.h;}}
+  else if(a==='crU'||a==='crD'){const im=el.matches('img')?el:el.querySelector('img');if(im){const cs=getComputedStyle(im).objectPosition.split(' ');let x=cs[0]||'50%',y=parseFloat(cs[1]||'50');y=Math.max(0,Math.min(100,y+(a==='crU'?-10:10)));im.style.objectPosition=x+' '+y+'%';}}
+  mark();if(hover)placeTb(hover);
+});
+
+v.addEventListener('click',async e=>{
+  const b=e.target.closest('.edpt [data-p]');if(!b)return;e.preventDefault();
+  const p=b.closest('.page'),a=b.dataset.p;let goTo=null;
+  if(a==='left'){const s=p.previousElementSibling?.closest('.page')||p.previousElementSibling;if(s&&s.matches('.page')){snap();s.before(p);}}
+  else if(a==='right'){const s=p.nextElementSibling;if(s&&s.matches('.page')){snap();s.after(p);}}
+  else if(a==='dup'){snap();const c=p.cloneNode(true);c.id=p.id+'-'+Date.now().toString(36);p.after(c);goTo=c;}
+  else if(a==='del'){if(!confirm('Verwyder hierdie hele bladsy? · Delete this whole page?'))return;snap();p.remove();}
+  else if(a==='title'){const t=prompt('Titel op die inhoudsblad (Afrikaans / English). Laat leeg om dit van die inhoudsblad af te haal.\nTitle on the contents page (Afrikaans / English). Leave empty to remove it from the contents page.',p.dataset.sec||'');if(t===null)return;snap();if(t.trim())p.dataset.sec=t.trim();else delete p.dataset.sec;}
+  else if(a==='text'){snap();(p.querySelector('.body')||p).append(tplText());}
+  else if(a==='photo'){const r=await pick();if(!r)return;snap();const f=document.createElement('figure');f.className='shot';f.style.aspectRatio=r.w+'/'+r.h;f.contentEditable='false';f.innerHTML='<img alt="Foto · Photo">';f.querySelector('img').src=r.src;(p.querySelector('.body')||p).append(f);}
+  build();setup();mark();if(goTo)go(pages.indexOf(goTo));else if(['left','right'].includes(a))go(pages.indexOf(p));
+});
+
+v.addEventListener('input',mark);
+v.addEventListener('paste',e=>{if(!e.target.closest('[contenteditable=true]'))return;e.preventDefault();document.execCommand('insertText',false,(e.clipboardData||window.clipboardData).getData('text/plain'));});
+
+const clean=()=>{
+  const doc=document.documentElement.cloneNode(true);
+  doc.querySelectorAll('[data-ed]').forEach(n=>n.remove());
+  doc.querySelectorAll('[contenteditable]').forEach(n=>n.removeAttribute('contenteditable'));
+  doc.querySelectorAll('[spellcheck]').forEach(n=>n.removeAttribute('spellcheck'));
+  doc.querySelectorAll('.edhl').forEach(n=>n.classList.remove('edhl'));
+  const bd=doc.querySelector('body');bd.classList.remove('ed');if(!bd.className)bd.removeAttribute('class');
+  const t=doc.querySelector('#toc');if(t)t.innerHTML='';
+  doc.querySelectorAll('.folio').forEach(f=>f.textContent='');
+  doc.querySelector('#lbimg')?.removeAttribute('src');doc.querySelector('#lb')?.classList.remove('on');
+  doc.querySelectorAll('[class=""]').forEach(n=>n.removeAttribute('class'));
+  return '<!DOCTYPE html>\n'+doc.outerHTML;
+};
+const save=()=>{
+  const blob=new Blob([clean()],{type:'text/html'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='index.html';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  dirty=false;try{localStorage.removeItem(KEY);}catch(_){}
+  toast('index.html afgelaai. Stuur dit aan André, of vervang index.html op GitHub · index.html downloaded. Send it to André, or replace index.html on GitHub',5000);
+};
+const help=()=>{const d=document.createElement('div');d.className='edhelp';d.dataset.ed='1';d.innerHTML='<div><h2 style="margin:0">Hoe om te wysig · How to edit</h2>'+
+  '<h3>Teks</h3><p>Klik op enige teks en tik. Gebruik <b>Ctrl+Z</b> (Mac: <b>⌘Z</b>) om tikwerk ongedaan te maak.<br><i>Click any text and type. Use Ctrl+Z (Mac: ⌘Z) to undo typing.</i></p>'+
+  '<h3>Blokke, rye en foto\'s</h3><p>Beweeg die muis oor iets: \'n geel raam en knoppies verskyn. <b>▲ ▼</b> skuif dit, <b>⧉</b> maak \'n kopie (bv. nog \'n speler of ry), <b>✕</b> verwyder dit. By foto\'s: <b>🖼 Vervang</b> kies \'n nuwe foto, <b>⇡ ⇣</b> skuif die uitsnede.<br><i>Hover over anything: a yellow frame and buttons appear. ▲ ▼ move it, ⧉ copies it (e.g. another player or row), ✕ deletes it. On photos: 🖼 Replace picks a new photo, ⇡ ⇣ move the crop.</i></p>'+
+  '<h3>Bladsye</h3><p>Elke bladsy het knoppies regs bo: <b>◀ ▶</b> skuif die bladsy, <b>＋ Teks</b> en <b>＋ Foto</b> voeg iets onderaan by, <b>Inhoud-titel</b> verander die naam op die inhoudsblad, <b>⧉</b> dupliseer en <b>🗑</b> verwyder die bladsy. <b>＋ Bladsy</b> bo voeg \'n nuwe bladsy ná die huidige een by.<br><i>Each page has buttons at the top right: ◀ ▶ move the page, ＋ Teks and ＋ Foto add to the bottom, Inhoud-titel changes its name on the contents page, ⧉ duplicates and 🗑 deletes the page. ＋ Bladsy at the top adds a new page after the current one.</i></p>'+
+  '<h3>Stoor</h3><p>Klik <b>⬇ Stoor</b>. Dit laai \'n nuwe <b>index.html</b> af met al die veranderinge (nuwe foto\'s is daarin ingebou). Stuur daardie lêer aan André.<br><i>Click ⬇ Stoor. It downloads a new index.html with all the changes (new photos are built into it). Send that file to André.</i></p>'+
+  '<button>Reg so · Got it</button></div>';d.onclick=e=>{if(e.target===d||e.target.tagName==='BUTTON')d.remove();};document.body.append(d);};
+
+bar.addEventListener('click',e=>{
+  const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;
+  if(a==='undo'){const h=undo.pop();if(h!=null){v.innerHTML=h;build();setup();mark();}undoBtn.disabled=!undo.length;}
+  else if(a==='addpage'){snap();const s=tplPage();(pages[cur]||v.lastElementChild).after(s);build();setup();mark();go(pages.indexOf(s));}
+  else if(a==='help')help();
+  else if(a==='save')save();
+  else if(a==='exit'){if(dirty&&!confirm('Daar is veranderinge wat nog nie afgelaai is nie. Tog verlaat? · There are changes not yet downloaded. Leave anyway?'))return;location.href=location.pathname;}
+});
+addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');
+  if(d&&d.h&&confirm('Daar is \'n ongestoorde konsep van '+new Date(d.t).toLocaleString()+'. Wil jy daarmee voortgaan?\nThere is an unsaved draft from '+new Date(d.t).toLocaleString()+'. Continue with it?')){v.innerHTML=d.h;build();setup();dirty=true;}
+}catch(_){}
+setTimeout(help,300);
+})();
 </script>
 </body>
 </html>
